@@ -10,7 +10,7 @@ Minecraft 幸运蟠桃插件 — 食用蟠桃可永久提升最大生命值，�
 - **登录血量归一**：登录时设置基础最大生命值（`base_max_health`，可配置）
 - **血量数值归一**：蟠桃加成在数据库、属性、占位符和消息中统一保留 **1 位小数**
   （死亡惩罚按百分比扣减不会再产生 `2621.75960666` 这类长小数）
-- **死亡惩罚**：死亡时按比例扣除蟠桃加成，支持权限分组、冷却时间、阈值保护
+- **死亡惩罚**：死亡时按比例扣除蟠桃加成，支持权限分组、冷却时间、阈值保护、免罚世界（指定世界死亡不掉蟠桃血量）
 - **世界隔离**：指定世界屏蔽蟠桃加成（进入即移除、离开即恢复）
 - **世界最大生命值**：按世界设置基础最大生命值（跨世界自动切换）
 - **血量缩放**：防止血条刷屏，客户端最多显示可配置的心数
@@ -100,7 +100,7 @@ config_poll_interval: 5                             # 配置变更检测间隔�
 ### 后端 `config.yml`
 
 - **顶部** — `shared_config_dir`、`config_poll_interval`
-- **`settings`** — 调试模式、`base_max_health`、`force_base_max_health`、`join_health_restore_delay_ticks`、`suppressed_restore_health`、数据库、最大生命值上限、VIP 分组、死亡惩罚、音效、粒子、血量缩放、自动备份
+- **`settings`** — 调试模式、`base_max_health`、`force_base_max_health`、`join_health_restore_delay_ticks`、`suppressed_restore_health`、数据库、最大生命值上限、VIP 分组、死亡惩罚（分组/冷却/免罚世界）、音效、粒子、血量缩放、自动备份
 - **`world_integration`** — 世界屏蔽（进入/离开行为、回满血设置）
 - **`world_max_health`** — 按世界的最大生命值
 - **`peaches.yml`** — 蟠桃定义（`display_name`、`material`、`lore`、`health_bonus`、`max_consume_health`、`chance`、`custom_model_data`、`craftengine_model`）
@@ -128,6 +128,29 @@ peaches:
 - `0` 或未配置表示没有该蟠桃的额外食用限制。全局和 VIP 上限仍然生效，VIP 权限不能绕过单种蟠桃的限制。
 - 修改后执行 `/luckypeach reload`（或等待已启用的配置自动重载），已发放的蟠桃同样生效。
 - 拒绝食用提示可在 `messages.yml` 的 `peach_health_limit_reached` 中修改，支持 `%peach%`、`%limit%`、`%health%` 和 `%peach_health%`。
+
+### 死亡惩罚与免罚世界
+
+死亡惩罚（`settings.death_penalty`）默认在所有世界生效：按 `penalty_groups` 的比例扣减蟠桃加成，
+低于 `health_threshold` 不扣，`death_cooldown_ms` 内重复死亡不扣。
+
+如果某个世界不希望死亡掉蟠桃血量（例如活动服、竞技场、建筑服），把世界名加进
+`no_penalty_worlds`：
+
+```yaml
+settings:
+  death_penalty:
+    no_penalty_worlds:
+      - "world_event"
+      - "world_build"
+```
+
+- 名单按世界名**精确匹配**（区分大小写），留空 `[]` 表示所有世界照常扣罚。
+- 命中时死亡惩罚**整段跳过**：不扣蟠桃加成、不写库（也不写冷却时间戳）、不发 `death_penalty` 消息，
+  也**不打死亡冷却点**——因此在免罚世界死一次不会挡住之后在其它世界的正常扣罚。
+- 与 `world_integration.disabled_worlds` 无关：那是"屏蔽蟠桃加成"，这是"死亡不扣加成"。
+  两者可以同时配置：屏蔽世界里本来就取不到加成，扣罚自然也不生效。
+- 改完执行 `/luckypeach reload`（或等待 `config_poll_interval` 自动重载）即可生效，无需重启。
 
 ### 数据库
 
@@ -283,6 +306,13 @@ PeachIntegrationAPI.clearNonPeachModifiers(player);
 ```
 
 ## 更新日志
+
+### v2.3.7
+- **新增免罚世界**：`settings.death_penalty.no_penalty_worlds` 可列出"死亡不掉蟠桃血量"的世界
+  （按世界名精确匹配，默认 `[]` 即全部照常扣罚）。命中时死亡惩罚整段跳过：不扣蟠桃加成、
+  不写库（含冷却时间戳）、不发 `death_penalty` 消息，也**不打死亡冷却点**——所以在免罚世界
+  死一次不会挡住之后在其它世界的正常扣罚。配置改动随 `/luckypeach reload` 或共享配置自动重载
+  即时生效，无需重启
 
 ### v2.2.5
 - **修复回归：必须对着方块/地面右键才能吃桃**。v2.2.1 给右键处理加了 `event.isCancelled()` 早退，

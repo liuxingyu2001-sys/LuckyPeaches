@@ -240,6 +240,22 @@ Respecting that made peaches edible only while aiming at a block (regression in 
 Debug mode logs the cancellation plus the list of `ignoreCancelled=false` PlayerInteractEvent listeners so the
 culprit can be identified.
 
+### Death penalty exempt worlds
+
+`settings.death_penalty.no_penalty_worlds` (default `[]`) lists worlds where death must not cost peach
+bonus. `PeachListener.isDeathPenaltyExemptWorld(worldName)` is checked at the very top of
+`onPlayerDeath`, right after `settings.death_penalty.enabled`, and returns early:
+
+- No penalty is computed, nothing is written (`saveDeathPenalty` is never called), no
+  `death_penalty` message / feedback is sent, and `pendingDeathPenalty` is never set.
+- The persisted cooldown (`peach_death_cooldown`) is **not** stamped either: dying in an exempt world
+  must not block a later legitimate penalty in another world.
+- Matching is exact (`List.contains`), same as `world_integration.disabled_worlds`; case matters.
+- It is read from `plugin.getConfig()` on each death, so `/luckypeach reload` and the shared-config
+  mtime poll pick it up with no restart.
+- Unrelated to `world_integration.disabled_worlds` (that one removes the modifier, so there is nothing
+  to deduct anyway); combining both is harmless.
+
 ### Death penalty message
 
 `messages.yml` `death_penalty` uses `%penalty%` / `%peach_health%`. The legacy `%.1f / %.1f` template is still

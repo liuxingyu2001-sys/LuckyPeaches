@@ -91,6 +91,17 @@ public class PeachListener implements Listener {
         return disabledWorlds.contains(worldName);
     }
 
+    /**
+     * 该世界内死亡是否不扣蟠桃血量（{@code settings.death_penalty.no_penalty_worlds}）。
+     *
+     * <p>命中时死亡惩罚整段跳过：不扣加成、不写冷却表、不发消息。
+     * 冷却也不打点，避免"在免罚世界死一次"把之后的正常扣罚挡住。</p>
+     */
+    private boolean isDeathPenaltyExemptWorld(String worldName) {
+        List<String> exemptWorlds = plugin.getConfig().getStringList("settings.death_penalty.no_penalty_worlds");
+        return !exemptWorlds.isEmpty() && exemptWorlds.contains(worldName);
+    }
+
     private double getMaxHealthLimit(Player player) {
         double baseLimit = plugin.getConfig().getDouble("settings.max_health_limit", 100.0);
         double maxLimit = baseLimit;
@@ -694,6 +705,16 @@ public class PeachListener implements Listener {
         }
 
         final Player player = event.getEntity();
+
+        // 指定世界内死亡不掉蟠桃血量：整段跳过（不扣罚、不写冷却表、不发消息）
+        if (isDeathPenaltyExemptWorld(player.getWorld().getName())) {
+            if (plugin.isDebug()) {
+                plugin.getLogger().info("玩家 " + player.getName() + " 在免罚世界 "
+                    + player.getWorld().getName() + " 死亡，跳过死亡惩罚");
+            }
+            return;
+        }
+
         AttributeInstance maxHealthAttr = player.getAttribute(Attribute.GENERIC_MAX_HEALTH);
         if (maxHealthAttr == null) return;
 
